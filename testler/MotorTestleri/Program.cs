@@ -120,6 +120,29 @@ try
 }
 catch (Exception ex) { Sonuc("iptal", false, ex.Message); }
 
+// mark of the web follows every engine
+foreach (var (ad, sifre) in new[] { ("normal.zip", null), ("normal.7z", null), ("normal5.rar", null), ("aes.zip", "Zip789") })
+{
+    try
+    {
+        var kopya = Path.Combine(kok, "cikti", "iz-" + ad);
+        File.Copy(Path.Combine(arsivler, ad), kopya, true);
+        File.WriteAllText(kopya + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://ornek.test/x\r\n");
+        var h = Path.Combine(kok, "cikti", "iz-cikti-" + ad);
+        using (var a = Arsiv.Ac(kopya)) { a.Sifre = sifre; a.Cikar(null, h, null, default); }
+        var d = Directory.GetFiles(h, "*", SearchOption.AllDirectories);
+        Sonuc("internet izi " + ad, d.Length > 0 && d.All(f => InternetIzi.Oku(f) != null), $"{d.Length} dosya");
+        var h2 = Path.Combine(kok, "cikti", "izsiz-" + ad);
+        using (var a = Arsiv.Ac(Path.Combine(arsivler, ad))) { a.Sifre = sifre; a.Cikar(null, h2, null, default); }
+        Sonuc("izsiz " + ad, Directory.GetFiles(h2, "*", SearchOption.AllDirectories).All(f => InternetIzi.Oku(f) == null));
+    }
+    catch (Exception ex) { Sonuc("internet izi " + ad, false, ex.Message); }
+}
+
+foreach (var (ham, temiz) in new[] { ("fatura.exe.", "fatura.exe"), ("fatura.bat ", "fatura.bat"), ("..", ""), ("a\u202Egpj.exe", "a_gpj.exe"), ("k/../x.txt", "k/x.txt") })
+    Sonuc("ad: " + temiz, Guvenli.Normallestir(ham) == temiz, Guvenli.Normallestir(ham));
+Sonuc("calisabilir", Guvenli.CalisabilirMi("a.EXE") && Guvenli.CalisabilirMi("b.lnk") && !Guvenli.CalisabilirMi("c.jpg") && !Guvenli.CalisabilirMi("d.txt"));
+
 Console.WriteLine(hata == 0 ? "\nHEPSİ GEÇTİ" : $"\n{hata} HATA");
 return hata;
 

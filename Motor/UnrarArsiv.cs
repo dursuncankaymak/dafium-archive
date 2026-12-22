@@ -256,6 +256,7 @@ public sealed unsafe class UnrarArsiv : Arsiv
                     iptal.ThrowIfCancellationRequested();
                     throw HataNesnesi(r, b, sifreli);
                 }
+                IzAktar(gecici);
                 File.Move(gecici, yol!, true);
                 ilerleme?.Report(new Ilerleme(yazilan, toplam, ad, dosyaNo, dosyaSayisi));
             }

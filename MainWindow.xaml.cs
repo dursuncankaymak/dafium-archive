@@ -87,6 +87,7 @@ public partial class MainWindow : Window
         _islemIptal?.Cancel();
         _onizlemeIptal?.Cancel();
         _arsiv?.Dispose();
+        foreach (var d in _sifreliGecici) try { Directory.Delete(d, true); } catch { }
         GeciciTemizle();
         base.OnClosed(e);
     }
@@ -219,7 +220,8 @@ public partial class MainWindow : Window
             var ust = KlasorAl(i < 0 ? "" : yol[..i]);
             ust.Cocuklar.Add(new Oge
             {
-                Ad = i < 0 ? yol : yol[(i + 1)..],
+                // show the name it will really get on disk ("x.exe." becomes "x.exe")
+                Ad = Guvenli.Normallestir(yol[(i + 1)..]) is { Length: > 0 } ad ? ad : yol[(i + 1)..],
                 Yol = yol,
                 Kayit = kayit,
                 Boyut = kayit.Boyut,
@@ -478,15 +480,25 @@ public partial class MainWindow : Window
         if (Liste.SelectedItem is Oge { Klasor: false } o) await DosyayiAcAsync(o);
     }
 
+    // decrypted copies must not outlive the window
+    readonly List<string> _sifreliGecici = [];
+
     static string GeciciKok => Path.Combine(Path.GetTempPath(), "DafiumArsiv");
 
     async Task DosyayiAcAsync(Oge o)
     {
         if (o.Kayit == null || _arsiv == null) return;
         var hedef = Path.Combine(GeciciKok, Guid.NewGuid().ToString("N")[..8]);
+        if (o.Kayit.Sifreli) _sifreliGecici.Add(hedef);
         if (await CikarAsync([o.Kayit], hedef, sessiz: true))
         {
             var yol = Guvenli.HedefYol(hedef, o.Kayit.Yol);
+            if (Guvenli.CalisabilirMi(yol) &&
+                MessageBox.Show(this, Dil.T("run_ask", Path.GetFileName(yol)), Dil.T("app"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+            {
+                try { Directory.Delete(hedef, true); } catch { }
+                return;
+            }
             try { Process.Start(new ProcessStartInfo(yol) { UseShellExecute = true }); }
             catch (Exception ex) { Uyar(Dil.T("cant_open_file", ex.Message)); }
         }
@@ -542,6 +554,8 @@ public partial class MainWindow : Window
         var ad = Path.GetFileName(arsivYolu);
         ad = System.Text.RegularExpressions.Regex.Replace(ad, @"(\.part\d+)?\.(rar|zip|7z|tar|tgz|txz|tbz2|gz|xz|zst|bz2|lz4|iso|cab|001)$", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         ad = System.Text.RegularExpressions.Regex.Replace(ad, @"\.tar$", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        // "..zip" would leave ".." here, the parent folder
+        ad = Guvenli.Normallestir(ad);
         if (ad.Length == 0) ad = Dil.T("extracted");
         return Path.Combine(Path.GetDirectoryName(arsivYolu)!, ad);
     }
@@ -712,6 +726,7 @@ public partial class MainWindow : Window
             var secilen = Liste.SelectedItems.Cast<Oge>().ToList();
             var kayitlar = SeciliKayitlar();
             var gecici = Path.Combine(GeciciKok, "s" + Guid.NewGuid().ToString("N")[..8]);
+            if (kayitlar?.Any(k => k.Sifreli) == true) _sifreliGecici.Add(gecici);
             if (!await CikarAsync(kayitlar, gecici, sessiz: true)) return;
             var yollar = secilen.Select(o => Guvenli.HedefYol(gecici, o.Yol)).Where(y => File.Exists(y) || Directory.Exists(y)).ToArray();
             if (yollar.Length == 0) return;

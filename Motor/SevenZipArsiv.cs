@@ -245,6 +245,7 @@ public sealed unsafe class SevenZipArsiv : Arsiv
             }
             if (_gecici != null && _yol != null)
             {
+                _s.IzAktar(_gecici);
                 File.Move(_gecici, _yol, true);
                 if (k.Tarih is { } t) try { File.SetLastWriteTime(_yol, t); } catch { }
             }

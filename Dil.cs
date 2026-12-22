@@ -103,6 +103,7 @@ public static class Dil
 
         ["no_engine"] = ("Archive engine not found (archive.dll / unrar.dll). Try downloading the app again.", "Arşiv motoru bulunamadı (archive.dll / unrar.dll). Programı yeniden indirmeyi dene."),
         ["cant_open"] = ("Couldn't open the archive:\n{0}", "Arşiv açılamadı:\n{0}"),
+        ["run_ask"] = ("\"{0}\" can run code on your computer. Only open it if you trust where this archive came from.\n\nOpen it?", "\"{0}\" bilgisayarınızda komut çalıştırabilir. Yalnızca arşivin geldiği yere güveniyorsanız açın.\n\nAçılsın mı?"),
         ["cant_open_file"] = ("Couldn't open the file: {0}", "Dosya açılamadı: {0}"),
         ["cant_extract"] = ("Extraction didn't finish:\n{0}", "Çıkarma tamamlanamadı:\n{0}"),
         ["cant_create"] = ("Couldn't create the archive:\n{0}", "Arşiv oluşturulamadı:\n{0}"),

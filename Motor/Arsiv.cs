@@ -41,6 +41,16 @@ public abstract class Arsiv : IDisposable
 
     public virtual void Dispose() { }
 
+    // "downloaded from the internet" mark of the archive itself, null if it has none
+    string? _iz;
+    bool _izOkundu;
+
+    protected void IzAktar(string dosya)
+    {
+        if (!_izOkundu) { _iz = InternetIzi.Oku(Yol); _izOkundu = true; }
+        if (_iz != null) InternetIzi.Yaz(dosya, _iz);
+    }
+
     public static Arsiv Ac(string yol)
     {
         if (!File.Exists(yol)) throw new ArsivHatasi(Dil.T("e_not_found"));
@@ -76,8 +86,56 @@ public abstract class Arsiv : IDisposable
     }
 }
 
+// Mark of the Web: without it SmartScreen and Office Protected View don't
+// kick in for files that came out of a downloaded archive.
+public static class InternetIzi
+{
+    const string Akis = ":Zone.Identifier";
+
+    public static string? Oku(string dosya)
+    {
+        try
+        {
+            foreach (var satir in File.ReadLines(dosya + Akis).Take(20))
+                if (satir.StartsWith("ZoneId=", StringComparison.OrdinalIgnoreCase) && int.TryParse(satir.AsSpan(7).Trim(), out var bolge) && bolge >= 3)
+                    return $"[ZoneTransfer]\r\nZoneId={bolge}\r\n";
+        }
+        catch { }
+        return null;
+    }
+
+    public static void Yaz(string dosya, string iz)
+    {
+        try
+        {
+            var zaman = File.GetLastWriteTimeUtc(dosya);
+            var oznitelik = File.GetAttributes(dosya);
+            bool saltOkunur = (oznitelik & FileAttributes.ReadOnly) != 0;
+            if (saltOkunur) File.SetAttributes(dosya, oznitelik & ~FileAttributes.ReadOnly);
+            File.WriteAllText(dosya + Akis, iz);
+            File.SetLastWriteTimeUtc(dosya, zaman);
+            if (saltOkunur) File.SetAttributes(dosya, oznitelik);
+        }
+        catch { } // FAT/exFAT has no streams
+    }
+}
+
 public static class Guvenli
 {
+    // invisible direction marks, used to make "exe.jpg" out of "gpj.exe"
+    static bool YonIsareti(char c) => c is (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069');
+
+    static readonly HashSet<string> Calisan = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".exe", ".com", ".scr", ".pif", ".cpl", ".msi", ".msp", ".mst", ".msix", ".msixbundle", ".appx", ".appxbundle", ".appinstaller", ".application", ".appref-ms", ".gadget",
+        ".bat", ".cmd", ".ps1", ".psm1", ".psd1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".hta", ".msc", ".jar", ".reg", ".inf", ".sct", ".chm", ".hlp",
+        ".lnk", ".url", ".website", ".scf", ".library-ms", ".search-ms", ".settingcontent-ms", ".rdp", ".diagcab", ".iso", ".img", ".vhd", ".vhdx",
+        ".docm", ".dotm", ".xlsm", ".xltm", ".xlam", ".xll", ".pptm", ".ppam", ".ppsm", ".py", ".pyw", ".ahk",
+    };
+
+    // opening this can run code, ask first
+    public static bool CalisabilirMi(string yol) => Calisan.Contains(Path.GetExtension(yol));
+
     static readonly char[] Yasak = Path.GetInvalidFileNameChars();
     static readonly HashSet<string> AyrilmisAdlar = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -94,7 +152,7 @@ public static class Guvenli
             // zip slip: drop .. and drive letters
             if (p is "." or "..") continue;
             if (p.Length == 2 && p[1] == ':') continue;
-            var temiz = new string(p.Select(c => Array.IndexOf(Yasak, c) >= 0 ? '_' : c).ToArray()).TrimEnd('.', ' ');
+            var temiz = new string(p.Select(c => Array.IndexOf(Yasak, c) >= 0 || YonIsareti(c) ? '_' : c).ToArray()).TrimEnd('.', ' ');
             if (temiz.Length == 0) continue;
             var kok = temiz.Contains('.') ? temiz[..temiz.IndexOf('.')] : temiz;
             if (AyrilmisAdlar.Contains(kok)) temiz = "_" + temiz;

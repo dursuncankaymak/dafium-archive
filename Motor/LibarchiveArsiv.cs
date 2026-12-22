@@ -179,6 +179,7 @@ public sealed unsafe class LibarchiveArsiv : Arsiv
                         }
                     }
                 }
+                IzAktar(gecici);
                 File.Move(gecici, yol, true);
                 if (mt > 0) try { File.SetLastWriteTime(yol, DateTimeOffset.FromUnixTimeSeconds(mt).LocalDateTime); } catch { }
             }
